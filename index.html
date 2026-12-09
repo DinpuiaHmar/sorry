@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sorry, Under the Moon</title>
+<meta name="claude:search" content="A small interactive apology page made for phones. A glowing purple eclipse moon beats like a heart; each tap reveals the next line of the apology with floating hearts, matcha and frappuccino. It ends with a question and a yes button, then keeps giving extra sorries on every tap. Dark purple night sky, heartbeat line, love letter.">
+<meta name="theme-color" content="#0e0720">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one night-sky column. A heartbeat moon in the middle, the words arrive under it, one tap at a time. */
+:root{
+  --night:#0e0720;
+  --plum:#2a1250;
+  --violet:#8b5cf6;
+  --orchid:#c084fc;
+  --pink:#f9a8d4;
+  --matcha:#b7d99a;
+  --text:#f6eeff;
+  --muted:#b9a5d6;
+  --display:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:radial-gradient(120% 70% at 50% 38%,var(--plum) 0%,var(--night) 62%) var(--night);
+  color:var(--text);
+  font-family:var(--body);
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+  touch-action:manipulation;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#bg{z-index:0}
+#fx{z-index:3}
+.app{
+  position:relative;z-index:1;min-height:100%;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  gap:14px;padding:calc(22px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+}
+.top{margin:0;font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);text-align:center}
+.top b{color:var(--pink);font-weight:600}
+
+/* stage: moon + heartbeat line */
+.stage{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;gap:22px;padding:18px 0 6px}
+.beat{position:absolute;left:50%;top:calc(18px + min(26vw,110px));transform:translate(-50%,-50%);width:100vw;height:96px;pointer-events:none}
+.beat path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.beat .base{stroke:rgba(192,132,252,.28);stroke-width:1.5}
+.beat .glow{stroke:var(--pink);stroke-width:2.6;stroke-dasharray:.3 1.2;animation:sweep 2.8s linear infinite;filter:drop-shadow(0 0 6px var(--pink))}
+@keyframes sweep{from{stroke-dashoffset:.3}to{stroke-dashoffset:-1}}
+
+.moon{
+  position:relative;width:min(52vw,220px);aspect-ratio:1;padding:0;border:0;border-radius:50%;
+  background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;color:inherit;
+}
+.moon:focus-visible{outline:3px solid var(--pink);outline-offset:10px}
+.ring{position:absolute;inset:-12px;border-radius:50%;
+  background:conic-gradient(from 0deg,var(--violet),var(--pink),var(--orchid),var(--violet));
+  filter:blur(16px);opacity:.7;animation:spin 14s linear infinite}
+.rim{position:absolute;inset:-3px;border-radius:50%;
+  background:conic-gradient(from 200deg,transparent 0 35%,var(--pink) 58%,var(--orchid) 74%,transparent 92%);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.disc{
+  position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 34% 28%,#1d0e38 0%,#0a0516 62%,#050210 100%);
+  box-shadow:inset 0 0 54px rgba(139,92,246,.30);
+  animation:lubdub 2.8s ease-in-out infinite;
+}
+@keyframes lubdub{0%,60%,100%{transform:scale(1)}8%{transform:scale(1.045)}16%{transform:scale(1)}26%{transform:scale(1.07)}40%{transform:scale(1)}}
+.word{
+  font-family:var(--display);font-style:italic;font-weight:600;line-height:1;
+  font-size:clamp(2.3rem,12vw,3.2rem);
+  background:linear-gradient(90deg,var(--pink),var(--orchid));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(249,168,212,.55));
+}
+.cue{
+  position:relative;z-index:2;margin:0;padding:9px 18px;border-radius:999px;
+  background:rgba(139,92,246,.18);border:1px solid rgba(192,132,252,.45);
+  font-size:.92rem;font-weight:500;color:var(--text);
+  animation:bob 1.8s ease-in-out infinite;
+}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+/* words */
+.say{width:100%;max-width:430px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+#msg{
+  margin:0;min-height:6.2em;display:flex;align-items:center;justify-content:center;
+  font-family:var(--display);font-style:italic;font-weight:500;
+  font-size:clamp(1.5rem,6.6vw,1.9rem);line-height:1.28;text-wrap:balance;
+}
+#sub{margin:0;min-height:1.3em;font-size:.95rem;color:var(--matcha)}
+
+/* answer */
+.answer{width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px}
+.answer[hidden]{display:none}
+.btn{
+  font:inherit;font-weight:600;font-size:1.02rem;padding:15px 18px;border-radius:16px;cursor:pointer;
+  border:1px solid rgba(192,132,252,.5);color:var(--text);background:transparent;-webkit-tap-highlight-color:transparent;
+}
+.btn.yes{border:0;color:#1a0833;background:linear-gradient(90deg,var(--pink),var(--orchid));box-shadow:0 8px 28px rgba(192,132,252,.38)}
+.btn:focus-visible{outline:3px solid var(--matcha);outline-offset:3px}
+.btn:active{transform:scale(.98)}
+
+/* footer */
+.foot{display:flex;flex-direction:column;align-items:center;gap:10px}
+.dots{display:flex;gap:8px}
+.dots i{width:8px;height:8px;border-radius:50%;background:rgba(192,132,252,.25);transition:background .3s,transform .3s}
+.dots i.on{background:var(--pink);transform:scale(1.25)}
+.count{margin:0;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<main class="app">
+  <p class="top">an apology, made tonight, <b>for Faustina</b></p>
+
+  <section class="stage">
+    <svg class="beat" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+      <path class="base" pathLength="1" d="M0 50 H130 L142 50 L152 36 L162 50 L176 50 L186 70 L198 6 L212 92 L224 50 L240 50 L252 42 L262 50 H400"/>
+      <path class="glow" pathLength="1" d="M0 50 H130 L142 50 L152 36 L162 50 L176 50 L186 70 L198 6 L212 92 L224 50 L240 50 L252 42 L262 50 H400"/>
+    </svg>
+    <button id="moon" class="moon" type="button" aria-label="Tap the moon. It says sorry.">
+      <span class="ring"></span><span class="rim"></span>
+      <span class="disc"><span class="word" id="word">sorry</span></span>
+    </button>
+    <p class="cue" id="cue">tap the moon</p>
+  </section>
+
+  <section class="say">
+    <p id="msg" aria-live="polite">Hey Faustina. I made this for you. Please tap the moon.</p>
+    <p id="sub"></p>
+    <div class="answer" id="answer" hidden>
+      <button class="btn yes" id="yes" type="button">Yes, I forgive you</button>
+      <button class="btn" id="time" type="button">I need a little time</button>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <p class="count">sorries delivered: <span id="n">0</span></p>
+  </footer>
+</main>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var steps = [
+    {t:"I'm really sorry, Faustina.", k:["💜","✨"]},
+    {t:"I was wrong, and I know it. No excuses.", k:["💜","🌙"]},
+    {t:"Every moon has a dark side. Mine showed up and hurt you, and you never deserved that.", k:["🌙","✨","💜"]},
+    {t:"I hate that I made you unhappy. Your smile matters more to me than being right.", k:["💜","✨"]},
+    {t:"I promise to listen more, think before I speak, and not do anything that makes you unhappy again.", k:["💜","✨","🌙"]},
+    {t:"To start making it up to you: a matcha and a chocolate chip frappuccino, both on me, whenever you want them.", s:"your order: 1 matcha, 1 chocolate chip frappuccino", k:["🍵","🥤","🍵","🥤","💜"], p:1.15},
+    {t:"So please, Faustina, will you accept my apology?", k:["💜","💜","✨"], q:true}
+  ];
+  var bonus = [
+    "I'm sorry. 💜",
+    "I was wrong, and I'm sorry.",
+    "You deserve better than how I acted, and I will show you.",
+    "I love you, Faustina.",
+    "Sorry, again. I mean it every time.",
+    "I miss your smile.",
+    "You are my favorite person, even on the dark side of the moon.",
+    "One more sorry, just for you."
+  ];
+
+  var moon = document.getElementById("moon"), msg = document.getElementById("msg"),
+      sub = document.getElementById("sub"), cue = document.getElementById("cue"),
+      word = document.getElementById("word"), answer = document.getElementById("answer"),
+      dotsEl = document.getElementById("dots"), nEl = document.getElementById("n");
+
+  var dots = [];
+  steps.forEach(function(){ var d = document.createElement("i"); dotsEl.appendChild(d); dots.push(d); });
+
+  var step = -1, taps = 0, answered = false, bi = 0, bonusOrder = shuffle(bonus.map(function(_, i){ return i; }));
+
+  function shuffle(a){ for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  function show(text, subtext){
+    msg.textContent = text;
+    sub.textContent = subtext || "";
+    if (!reduce && msg.animate) msg.animate([{opacity:0, transform:"translateY(12px)"},{opacity:1, transform:"none"}], {duration:520, easing:"ease-out"});
+  }
+  function pulse(){
+    if (reduce || !moon.animate) return;
+    moon.animate([{transform:"scale(1)"},{transform:"scale(.92)"},{transform:"scale(1.07)"},{transform:"scale(1)"}], {duration:460, easing:"ease-out"});
+  }
+  function haptic(){ try { if (navigator.vibrate) navigator.vibrate([30, 70, 30]); } catch (e) {} }
+
+  function onTap(){
+    taps++; nEl.textContent = taps; haptic(); pulse();
+    if (answered){ nextBonus(); return; }
+    if (step < steps.length - 1){
+      step++;
+      var s = steps[step];
+      show(s.t, s.s);
+      dots.forEach(function(d, i){ d.className = i <= step ? "on" : ""; });
+      burst(14, s.k, s.p || 1);
+      cue.textContent = "tap again";
+      if (s.q){
+        answer.hidden = false;
+        cue.style.visibility = "hidden";
+        try { answer.scrollIntoView({behavior: reduce ? "auto" : "smooth", block: "nearest"}); } catch (e) {}
+      }
+    } else {
+      burst(10, ["💜"], 0.9);
+    }
+  }
+  function nextBonus(){
+    if (bi >= bonusOrder.length){ bi = 0; bonusOrder = shuffle(bonusOrder); }
+    show(bonus[bonusOrder[bi++]]);
+    burst(12, ["💜","✨","🍵","🥤","🌙"], 1);
+  }
+
+  document.getElementById("yes").addEventListener("click", function(){
+    answered = true;
+    answer.hidden = true;
+    word.textContent = "love";
+    show("Thank you, Faustina. I love you.", "matcha date soon?");
+    cue.style.visibility = "visible"; cue.textContent = "tap for another sorry";
+    confetti();
+    haptic();
+  });
+  document.getElementById("time").addEventListener("click", function(){
+    answered = true;
+    answer.hidden = true;
+    show("Take all the time you need. I'll be right here, matcha in hand, and I'll still be sorry.", "");
+    cue.style.visibility = "visible"; cue.textContent = "tap for another sorry";
+    burst(10, ["💜"], 0.8);
+  });
+  moon.addEventListener("click", onTap);
+
+  /* ---------- canvas: stars + floating bursts ---------- */
+  var bg = document.getElementById("bg"), fx = document.getElementById("fx");
+  var bctx = bg.getContext("2d"), fctx = fx.getContext("2d");
+  var W = 0, H = 0, dpr = 1, stars = [], parts = [];
+
+  function resize(){
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    W = window.innerWidth; H = window.innerHeight;
+    [bg, fx].forEach(function(c){ c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); });
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    stars = [];
+    var count = Math.round(W * H / 5200);
+    for (var i = 0; i < count; i++) stars.push({x:Math.random() * W, y:Math.random() * H, r:Math.random() * 1.4 + .3, ph:Math.random() * 6.28, sp:.6 + Math.random() * 1.6});
+    drawStars(0);
+  }
+  function drawStars(t){
+    bctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < stars.length; i++){
+      var s = stars[i];
+      var a = reduce ? .6 : .25 + .6 * (.5 + .5 * Math.sin(s.ph + t * s.sp));
+      bctx.fillStyle = (i % 5 === 0 ? "rgba(249,168,212," : "rgba(230,214,255,") + a + ")";
+      bctx.beginPath(); bctx.arc(s.x, s.y, s.r, 0, 6.283); bctx.fill();
+    }
+  }
+  var COLORS = ["#f9a8d4", "#c084fc", "#8b5cf6", "#b7d99a", "#ffffff"];
+  function burst(n, kinds, power){
+    if (reduce) return;
+    var r = moon.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    for (var i = 0; i < n; i++){
+      var a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.6, sp = (2.2 + Math.random() * 5.2) * power;
+      parts.push({x:cx, y:cy, vx:Math.cos(a) * sp, vy:Math.sin(a) * sp, g:.05, life:0, max:90 + Math.random() * 80,
+        s:16 + Math.random() * 18, k:kinds[Math.floor(Math.random() * kinds.length)], rot:(Math.random() - .5) * .2, an:0});
+    }
+  }
+  function confetti(){
+    if (reduce) return;
+    var r = moon.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var emo = ["💜", "💜", "✨", "🍵", "🥤", "🌙"];
+    for (var i = 0; i < 110; i++){
+      var a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 2, sp = 3 + Math.random() * 9;
+      var isEmoji = i % 2 === 0;
+      parts.push({x:cx, y:cy, vx:Math.cos(a) * sp, vy:Math.sin(a) * sp - 2, g:.12, life:0, max:120 + Math.random() * 90,
+        s:isEmoji ? 16 + Math.random() * 18 : 6 + Math.random() * 6,
+        k:isEmoji ? emo[Math.floor(Math.random() * emo.length)] : COLORS[Math.floor(Math.random() * COLORS.length)],
+        rot:(Math.random() - .5) * .3, an:Math.random() * 6});
+    }
+  }
+  function frame(ms){
+    var t = ms / 1000;
+    drawStars(t);
+    fctx.clearRect(0, 0, W, H);
+    for (var i = parts.length - 1; i >= 0; i--){
+      var p = parts[i];
+      p.life++; p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= .992; p.an += p.rot;
+      if (p.life > p.max || p.y > H + 40){ parts.splice(i, 1); continue; }
+      var fade = p.life > p.max * .65 ? 1 - (p.life - p.max * .65) / (p.max * .35) : 1;
+      fctx.globalAlpha = Math.max(0, fade);
+      if (p.k.charAt(0) === "#"){
+        fctx.save(); fctx.translate(p.x, p.y); fctx.rotate(p.an); fctx.fillStyle = p.k;
+        fctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); fctx.restore();
+      } else {
+        fctx.font = Math.round(p.s) + "px serif"; fctx.textAlign = "center"; fctx.textBaseline = "middle";
+        fctx.fillText(p.k, p.x, p.y);
+      }
+    }
+    fctx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  if (!reduce) requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
